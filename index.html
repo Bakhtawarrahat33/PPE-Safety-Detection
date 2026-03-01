@@ -15,18 +15,17 @@
             font-family: 'Inter', sans-serif;
         }
 
-        /* Glowing badge */
         @keyframes pulse-dot {
 
             0%,
             100% {
                 opacity: 1;
-                transform: scale(1);
+                transform: scale(1)
             }
 
             50% {
                 opacity: .7;
-                transform: scale(1.4);
+                transform: scale(1.4)
             }
         }
 
@@ -34,20 +33,17 @@
             animation: pulse-dot 1.5s ease-in-out infinite;
         }
 
-        /* Subtle gradient card border */
         .card-gradient {
             background: linear-gradient(135deg, #1e293b, #0f172a);
             border: 1px solid rgba(255, 255, 255, .08);
         }
 
-        /* Stream container shine */
         .stream-wrap {
             background: radial-gradient(ellipse at center, #0f172a 60%, #020617 100%);
             border: 1px solid rgba(99, 102, 241, .35);
             box-shadow: 0 0 40px rgba(99, 102, 241, .12);
         }
 
-        /* Spinner */
         @keyframes spin {
             to {
                 transform: rotate(360deg);
@@ -58,16 +54,15 @@
             animation: spin .9s linear infinite;
         }
 
-        /* Slide-in toast */
         @keyframes slide-in {
             from {
                 opacity: 0;
-                transform: translateY(-8px);
+                transform: translateY(-8px)
             }
 
             to {
                 opacity: 1;
-                transform: translateY(0);
+                transform: translateY(0)
             }
         }
 
@@ -75,20 +70,43 @@
             animation: slide-in .3s ease;
         }
 
-        input:focus {
+        @keyframes card-in {
+            from {
+                opacity: 0;
+                transform: scale(.96)
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1)
+            }
+        }
+
+        .cam-card-anim {
+            animation: card-in .3s ease;
+        }
+
+        input:focus,
+        textarea:focus {
             outline: none;
             box-shadow: 0 0 0 2px rgba(99, 102, 241, .5);
+        }
+
+        /* Camera grid: responsive columns */
+        #cameraGrid {
+            display: grid;
+            gap: 20px;
+            grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
         }
     </style>
 </head>
 
 <body class="h-full min-h-screen bg-[#020617] text-slate-200">
 
-    <!-- ──────────────────────── TOPBAR ──────────────────────── -->
+    <!-- TOPBAR -->
     <header
         class="sticky top-0 z-50 bg-[#020617]/80 backdrop-blur border-b border-white/5 px-6 py-3 flex items-center justify-between">
         <div class="flex items-center gap-3">
-            <!-- Shield icon -->
             <svg class="w-7 h-7 text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.7"
                 viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round"
@@ -96,6 +114,10 @@
             </svg>
             <span class="font-semibold text-base tracking-tight">PPE <span
                     class="text-indigo-400">Detection</span></span>
+            <!-- Active camera count badge -->
+            <span id="camCountBadge"
+                class="hidden text-xs bg-indigo-600/30 text-indigo-300 border border-indigo-600/30 rounded-full px-2.5 py-0.5 font-medium">0
+                cameras</span>
         </div>
         <a href="http://localhost:8001/alerts" target="_blank"
             class="text-xs font-medium text-indigo-400 hover:text-indigo-300 transition border border-indigo-700/40 hover:border-indigo-500/60 px-3 py-1.5 rounded-lg">
@@ -103,109 +125,70 @@
         </a>
     </header>
 
-    <!-- ──────────────────────── MAIN ──────────────────────── -->
-    <main class="max-w-6xl mx-auto px-4 py-8 grid gap-8 lg:grid-cols-[340px_1fr]">
+    <!-- MAIN -->
+    <main class="max-w-screen-xl mx-auto px-4 py-8 grid gap-8 lg:grid-cols-[320px_1fr]">
 
-        <!-- ── LEFT PANEL ── -->
+        <!-- LEFT SIDEBAR — Add Camera Panel -->
         <aside class="flex flex-col gap-5">
 
-            <!-- Camera Registration Card -->
+            <!-- Add Camera Card -->
             <div class="card-gradient rounded-2xl p-6">
                 <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-widest mb-5">Register Camera</h2>
 
                 <form id="registerForm" class="flex flex-col gap-4" novalidate>
-
-                    <!-- Raw JSON Payload -->
                     <div>
                         <label class="block text-xs text-slate-400 mb-1.5">JSON Payload</label>
-                        <textarea id="jsonPayload" rows="7" required class="w-full bg-slate-800/60 font-mono text-sm text-indigo-200 rounded-lg px-3.5 py-2.5
-                        border border-slate-700 hover:border-indigo-600 transition" spellcheck="false">{
+                        <textarea id="jsonPayload" rows="7" required
+                            class="w-full bg-slate-800/60 font-mono text-sm text-indigo-200 rounded-lg px-3.5 py-2.5 border border-slate-700 hover:border-indigo-600 transition"
+                            spellcheck="false">{
   "camera_id": "webcam-1",
   "source": "0",
   "is_entrance": true
 }</textarea>
                     </div>
 
-                    <!-- Status badge -->
                     <div id="statusBadge" class="hidden toast-anim rounded-xl px-4 py-3 text-xs font-medium"></div>
 
-                    <!-- Submit -->
                     <button type="submit" id="connectBtn"
-                        class="mt-1 w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500
-                       active:bg-indigo-700 text-white font-semibold text-sm rounded-xl py-3 transition-all
-                       focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#0f172a]">
+                        class="mt-1 w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-sm rounded-xl py-3 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#0f172a]">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347c-.75.412-1.667-.13-1.667-.986V5.653z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                         </svg>
-                        Connect &amp; Stream
+                        Add Camera
                     </button>
                 </form>
             </div>
 
-            <!-- Stream Endpoint Info -->
-            <div id="endpointInfo" class="hidden card-gradient rounded-2xl p-5">
-                <p class="text-xs text-slate-400 mb-1.5">Stream endpoint</p>
-                <code id="endpointUrl" class="block text-xs text-indigo-300 break-all leading-relaxed"></code>
-            </div>
+            <!-- Connected cameras list -->
+            <div id="connectedList" class="flex flex-col gap-2"></div>
 
             <!-- Quick tips -->
             <div class="card-gradient rounded-2xl p-5 text-xs text-slate-400 leading-relaxed space-y-2">
                 <p class="font-semibold text-slate-300 mb-2">💡 Quick tips</p>
-                <p>• Use <code class="text-indigo-300">0</code> as the Source for your default webcam.</p>
-                <p>• Alerts fire after a 10-second violation; check the Alerts Dashboard.</p>
-                <p>• Evidence clips are saved to the <code class="text-indigo-300">evidence/</code> folder.</p>
+                <p>• Use <code class="text-indigo-300">0</code> for default webcam, <code
+                        class="text-indigo-300">1</code> for second webcam.</p>
+                <p>• For RTSP: <code class="text-indigo-300">rtsp://user:pass@ip/stream</code></p>
+                <p>• Each camera gets a unique <code class="text-indigo-300">camera_id</code>.</p>
+                <p>• Alerts fire after a 10-second violation.</p>
             </div>
-
         </aside>
 
-        <!-- ── RIGHT PANEL — STREAM VIEW ── -->
-        <section class="flex flex-col gap-4">
+        <!-- RIGHT — Camera Grid -->
+        <section class="flex flex-col gap-6">
 
-            <!-- Stream header -->
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <span id="liveIndicator" class="hidden">
-                        <span class="inline-block w-2.5 h-2.5 rounded-full bg-green-400 dot-live"></span>
-                    </span>
-                    <h3 id="streamLabel" class="text-sm font-semibold text-slate-300">No camera connected</h3>
-                </div>
-                <button id="stopBtn"
-                    class="hidden text-xs font-medium text-red-400 hover:text-red-300 border border-red-800/40 hover:border-red-600/60 px-3 py-1.5 rounded-lg transition"
-                    onclick="stopStream()">
-                    ■ Stop
-                </button>
+            <!-- Empty state -->
+            <div id="emptyState"
+                class="stream-wrap rounded-2xl min-h-[400px] flex flex-col items-center justify-center gap-4 text-slate-500">
+                <svg class="w-16 h-16 opacity-20" fill="none" stroke="currentColor" stroke-width="1.2"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9A2.25 2.25 0 0013.5 5.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                </svg>
+                <p class="text-sm">Add a camera using the panel on the left</p>
             </div>
 
-            <!-- Stream container -->
-            <div
-                class="stream-wrap rounded-2xl overflow-hidden relative min-h-[360px] flex items-center justify-center">
-
-                <!-- Placeholder (shown before connect) -->
-                <div id="placeholder"
-                    class="absolute inset-0 flex flex-col items-center justify-center gap-4 text-slate-500">
-                    <svg class="w-14 h-14 opacity-30" fill="none" stroke="currentColor" stroke-width="1.2"
-                        viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9A2.25 2.25 0 0013.5 5.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
-                    </svg>
-                    <p class="text-sm">Register a camera to see the live processed feed</p>
-                </div>
-
-                <!-- Connecting spinner -->
-                <div id="connectingSpinner"
-                    class="hidden absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#020617]/80">
-                    <svg class="spinner w-10 h-10 text-indigo-400" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                    </svg>
-                    <p class="text-sm text-slate-400">Registering camera &amp; loading models…</p>
-                </div>
-
-                <!-- Live MJPEG stream <img> -->
-                <img id="streamImg" class="hidden w-full object-contain rounded-xl" alt="Processed PPE Detection Stream"
-                    onerror="handleStreamError()" />
-            </div>
+            <!-- Dynamic camera grid -->
+            <div id="cameraGrid"></div>
 
             <!-- Detection legend -->
             <div class="flex flex-wrap gap-3 text-xs text-slate-400">
@@ -220,28 +203,24 @@
                 <span class="flex items-center gap-1.5"><span
                         class="inline-block w-3 h-3 rounded-sm bg-yellow-400"></span> Unidentified</span>
             </div>
-
         </section>
     </main>
 
-    <!-- ──────────────────────── SCRIPT ──────────────────────── -->
     <script>
         const API_BASE = 'http://localhost:8001';
-        let activeCam = null;
+
+        // Map of cameraId -> { streamImg, card }
+        const activeCams = new Map();
 
         const form = document.getElementById('registerForm');
         const connectBtn = document.getElementById('connectBtn');
         const statusBadge = document.getElementById('statusBadge');
-        const streamImg = document.getElementById('streamImg');
-        const placeholder = document.getElementById('placeholder');
-        const spinner = document.getElementById('connectingSpinner');
-        const liveIndicator = document.getElementById('liveIndicator');
-        const streamLabel = document.getElementById('streamLabel');
-        const stopBtn = document.getElementById('stopBtn');
-        const endpointInfo = document.getElementById('endpointInfo');
-        const endpointUrl = document.getElementById('endpointUrl');
+        const cameraGrid = document.getElementById('cameraGrid');
+        const emptyState = document.getElementById('emptyState');
+        const connectedList = document.getElementById('connectedList');
+        const camCountBadge = document.getElementById('camCountBadge');
 
-        // ── Helpers ────────────────────────────────────────────────
+        // ── Helpers ────────────────────────────────────────────────────────
         function showStatus(msg, ok) {
             statusBadge.className = [
                 'toast-anim rounded-xl px-4 py-3 text-xs font-medium',
@@ -253,108 +232,170 @@
             if (ok) setTimeout(() => statusBadge.classList.add('hidden'), 4000);
         }
 
-        function setConnecting(on) {
-            spinner.classList.toggle('hidden', !on);
-            placeholder.classList.toggle('hidden', on);
-            connectBtn.disabled = on;
-            connectBtn.classList.toggle('opacity-60', on);
-            connectBtn.classList.toggle('cursor-not-allowed', on);
+        function updateBadge() {
+            const n = activeCams.size;
+            camCountBadge.textContent = `${n} camera${n !== 1 ? 's' : ''}`;
+            camCountBadge.classList.toggle('hidden', n === 0);
+            emptyState.classList.toggle('hidden', n > 0);
         }
 
-        function launchStream(cameraId) {
-            const url = `${API_BASE}/api/stream/${encodeURIComponent(cameraId)}`;
+        // ── Add a camera card to the grid ──────────────────────────────────
+        function addCameraCard(cameraId) {
+            const streamUrl = `${API_BASE}/api/stream/${encodeURIComponent(cameraId)}`;
 
-            streamImg.src = url;
-            streamImg.classList.remove('hidden');
-            placeholder.classList.add('hidden');
-            spinner.classList.add('hidden');
+            // ── Card element ──────────────────────────────────────────────
+            const card = document.createElement('div');
+            card.id = `cam-card-${cameraId}`;
+            card.className = 'cam-card-anim card-gradient rounded-2xl overflow-hidden flex flex-col';
 
-            liveIndicator.classList.remove('hidden');
-            streamLabel.textContent = `Live — ${cameraId}`;
-            stopBtn.classList.remove('hidden');
+            card.innerHTML = `
+                <!-- Card header -->
+                <div class="flex items-center justify-between px-4 py-3 border-b border-white/5">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-block w-2.5 h-2.5 rounded-full bg-green-400 dot-live"></span>
+                        <span class="text-sm font-semibold text-slate-200">Live — ${cameraId}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <a href="${streamUrl}" target="_blank"
+                            class="text-xs text-indigo-400 hover:text-indigo-300 border border-indigo-700/30 hover:border-indigo-500/50 px-2.5 py-1 rounded-lg transition">
+                            ↗ Open
+                        </a>
+                        <button onclick="stopCamera('${cameraId}')"
+                            class="text-xs text-red-400 hover:text-red-300 border border-red-800/40 hover:border-red-600/60 px-2.5 py-1 rounded-lg transition">
+                            ■ Stop
+                        </button>
+                    </div>
+                </div>
 
-            endpointUrl.textContent = url;
-            endpointInfo.classList.remove('hidden');
+                <!-- Stream container -->
+                <div class="stream-wrap relative min-h-[280px] flex items-center justify-center">
+                    <!-- Spinner whilst loading -->
+                    <div id="spinner-${cameraId}" class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#020617]/70">
+                        <svg class="spinner w-9 h-9 text-indigo-400" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+                        </svg>
+                        <p class="text-xs text-slate-400">Loading models…</p>
+                    </div>
+                    <!-- MJPEG stream -->
+                    <img id="img-${cameraId}"
+                        src="${streamUrl}"
+                        class="w-full object-contain rounded-b-xl"
+                        alt="Stream ${cameraId}"
+                        onload="document.getElementById('spinner-${cameraId}').style.display='none'"
+                        onerror="handleStreamError('${cameraId}')" />
+                </div>
 
-            activeCam = cameraId;
+                <!-- Endpoint pill -->
+                <div class="px-4 py-2 border-t border-white/5">
+                    <code class="text-xs text-indigo-300/70 break-all">${streamUrl}</code>
+                </div>
+            `;
+
+            cameraGrid.appendChild(card);
+            updateBadge();
+
+            // ── Sidebar connected-list row ─────────────────────────────────
+            const row = document.createElement('div');
+            row.id = `row-${cameraId}`;
+            row.className = 'card-gradient rounded-xl px-4 py-3 flex items-center justify-between text-xs';
+            row.innerHTML = `
+                <span class="flex items-center gap-2">
+                    <span class="inline-block w-2 h-2 rounded-full bg-green-400 dot-live"></span>
+                    <span class="text-slate-300 font-medium">${cameraId}</span>
+                </span>
+                <button onclick="stopCamera('${cameraId}')" class="text-red-400 hover:text-red-300 transition">■ Stop</button>
+            `;
+            connectedList.appendChild(row);
+
+            activeCams.set(cameraId, { card, row });
         }
 
-        async function stopStream() {
-            if (!activeCam) return;
-            const camToStop = activeCam;
-            // Tell backend to kill the detection thread
+        // ── Stop a specific camera ─────────────────────────────────────────
+        async function stopCamera(cameraId) {
             try {
-                await fetch(`${API_BASE}/api/camera/stop?camera_id=${encodeURIComponent(camToStop)}`, { method: 'POST' });
-            } catch (e) {
-                console.warn('Backend stop failed (non-critical):', e);
+                await fetch(`${API_BASE}/api/camera/stop?camera_id=${encodeURIComponent(cameraId)}`, { method: 'POST' });
+            } catch (e) { /* non-critical */ }
+
+            const entry = activeCams.get(cameraId);
+            if (entry) {
+                entry.card.remove();
+                entry.row.remove();
+                activeCams.delete(cameraId);
             }
-            streamImg.src = '';
-            streamImg.classList.add('hidden');
-            placeholder.classList.remove('hidden');
-            liveIndicator.classList.add('hidden');
-            streamLabel.textContent = 'No camera connected';
-            stopBtn.classList.add('hidden');
-            endpointInfo.classList.add('hidden');
-            activeCam = null;
-            showStatus('■ Stream stopped', true);
+            updateBadge();
+            showStatus(`■ Camera '${cameraId}' stopped`, true);
         }
 
-        function handleStreamError() {
-            if (!activeCam) return;    // already stopped
-            showStatus('⚠ Stream disconnected — is the backend running?', false);
-            streamImg.classList.add('hidden');
-            placeholder.classList.remove('hidden');
-            liveIndicator.classList.add('hidden');
-            streamLabel.textContent = 'Stream error';
+        // ── Stream error ───────────────────────────────────────────────────
+        function handleStreamError(cameraId) {
+            const spinner = document.getElementById(`spinner-${cameraId}`);
+            if (spinner) {
+                spinner.innerHTML = `<p class="text-xs text-red-400 text-center px-4">⚠ Stream error — backend running?<br><span class="text-slate-500 mt-1 block">Models may still be loading (20-30s). Page will retry automatically.</span></p>`;
+                spinner.style.display = 'flex';
+            }
+            // Auto-retry: reload the img src after 3s
+            const img = document.getElementById(`img-${cameraId}`);
+            if (img && activeCams.has(cameraId)) {
+                setTimeout(() => {
+                    const url = `${API_BASE}/api/stream/${encodeURIComponent(cameraId)}?t=${Date.now()}`;
+                    img.src = url;
+                }, 3000);
+            }
         }
 
-        // ── Form submit ─────────────────────────────────────────────
+        // ── Form submit ────────────────────────────────────────────────────
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-
             const rawJson = document.getElementById('jsonPayload').value.trim();
-            let payloadObj = null;
+            let payload;
+            try { payload = JSON.parse(rawJson); }
+            catch { showStatus('Invalid JSON — check formatting.', false); return; }
 
-            try {
-                payloadObj = JSON.parse(rawJson);
-            } catch (err) {
-                showStatus('Invalid JSON format. Please format carefully.', false);
+            const { camera_id: cameraId, source } = payload;
+            if (!cameraId || source === undefined) {
+                showStatus('JSON must include "camera_id" and "source".', false);
+                return;
+            }
+            if (activeCams.has(cameraId)) {
+                showStatus(`Camera '${cameraId}' is already active.`, false);
                 return;
             }
 
-            const cameraId = payloadObj['camera_id'];
-            const source = payloadObj['source'];
-
-            if (!cameraId || !source) {
-                showStatus('JSON missing "camera_id" or "source" keys.', false);
-                return;
-            }
-
-            setConnecting(true);
+            connectBtn.disabled = true;
+            connectBtn.classList.add('opacity-60', 'cursor-not-allowed');
             statusBadge.classList.add('hidden');
 
             try {
-                // POST the exact JSON to the unified connect endpoint — no field mapping needed
                 const resp = await fetch(`${API_BASE}/api/camera/connect`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payloadObj),
+                    body: JSON.stringify(payload),
                 });
-
                 if (!resp.ok) {
-                    const data = await resp.json().catch(() => ({}));
-                    throw new Error(data.detail || `HTTP ${resp.status}`);
+                    const d = await resp.json().catch(() => ({}));
+                    throw new Error(d.detail || `HTTP ${resp.status}`);
                 }
+                addCameraCard(cameraId);
+                showStatus(`✓ Camera '${cameraId}' connected. Models loading…`, true);
 
-                showStatus(`✓ Camera '${cameraId}' connected. Starting stream…`, true);
-                launchStream(cameraId);
+                // Auto-increment camera_id number in textarea for next camera
+                const ta = document.getElementById('jsonPayload');
+                try {
+                    const next = JSON.parse(ta.value);
+                    const match = next.camera_id.match(/^(.*?)(\d+)$/);
+                    if (match) next.camera_id = `${match[1]}${parseInt(match[2]) + 1}`;
+                    else next.camera_id = next.camera_id + '-2';
+                    // If source was a digit, increment it too
+                    if (/^\d+$/.test(String(next.source))) next.source = String(parseInt(next.source) + 1);
+                    ta.value = JSON.stringify(next, null, 2);
+                } catch (_) { }
 
             } catch (err) {
                 showStatus(`✗ ${err.message}`, false);
-                setConnecting(false);
-                placeholder.classList.remove('hidden');
             } finally {
-                setConnecting(false);
+                connectBtn.disabled = false;
+                connectBtn.classList.remove('opacity-60', 'cursor-not-allowed');
             }
         });
     </script>
