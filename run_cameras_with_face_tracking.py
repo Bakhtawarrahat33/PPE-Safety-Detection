@@ -112,11 +112,11 @@ CAM_CONFIG = [
 ]
 
 # Paths
-# Paths
 import os
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-HELMET_MODEL_PATH = os.path.join(BASE_DIR, "helmet.pt")
-VEST_MODEL_PATH = os.path.join(BASE_DIR, "yolov8_vest_small.pt")
+WEIGHTS_DIR = os.path.join(BASE_DIR, "Weights")
+HELMET_MODEL_PATH = os.path.join(WEIGHTS_DIR, "helmet.pt")
+VEST_MODEL_PATH = os.path.join(WEIGHTS_DIR, "yolov8_vest_small.pt")
 FACE_DB_PATH = os.path.join(BASE_DIR, "face_database.pkl")
 
 # Settings
@@ -429,11 +429,11 @@ def main():
     
     # Load standard YOLO for person detection (class 0 = person)
     print("Loading person detection model...")
-    model_person = YOLO('yolov8n-pose.pt')  # Upgraded to pose model for skeletal tracking
+    model_person = YOLO(os.path.join(WEIGHTS_DIR, 'yolov8n-pose.pt'))  # Upgraded to pose model for skeletal tracking
     
     # Load General Object model for Dropped Hazards
     print("Loading general object model (yolov8n.pt)...")
-    model_object = YOLO('yolov8n.pt')
+    model_object = YOLO(os.path.join(WEIGHTS_DIR, 'yolov8n.pt'))
     
     # Move models to GPU
     if USE_GPU:

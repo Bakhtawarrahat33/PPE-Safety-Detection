@@ -1,3 +1,13 @@
+# CRITICAL: import torch and ultralytics FIRST, before ANY other import.
+# gpu_utils and other modules attempt lazy torch imports that can leave
+# torch partially initialized in sys.modules. Importing here in the main
+# thread first ensures the module is fully cached for all threads.
+try:
+    import torch  # noqa: F401
+    from ultralytics import YOLO  # noqa: F401
+except Exception:
+    pass  # will fail gracefully; detection thread logs its own errors
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
@@ -55,7 +65,7 @@ def api_camera_connect(req: CameraConnectRequest):
         existing = get_camera(req.camera_id)
         if existing:
             # Restart the annotated detection stream for this camera
-            start_ppe_stream(req.camera_id, req.source, fps=15)
+            start_ppe_stream(req.camera_id, req.source, fps=15, is_entrance=req.is_entrance)
             reg_at = existing["registered_at"]
             return CameraResponse(
                 camera_id=existing["camera_id"], 
@@ -71,13 +81,26 @@ def api_camera_connect(req: CameraConnectRequest):
         )
         rec = register_camera(register_req)
         # Start the annotated detection stream using run_cameras_with_face_tracking.py logic
-        start_ppe_stream(req.camera_id, req.source, fps=15)
+        start_ppe_stream(req.camera_id, req.source, fps=15, is_entrance=req.is_entrance)
         reg_at = rec["registered_at"]
         return CameraResponse(camera_id=rec["camera_id"], rtsp_url=rec["rtsp_url"], fps=rec["fps"], registered_at=reg_at.isoformat() if hasattr(reg_at, 'isoformat') else str(reg_at))
     except Exception as e:
         from fastapi import HTTPException
         logger.exception("Failed to connect camera")
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/camera/stop", tags=["Cameras"])
+def api_camera_stop(camera_id: str):
+    """Stop the PPE detection stream for a specific camera."""
+    try:
+        from app.services.ppe_stream_worker import stop_ppe_stream
+        stop_ppe_stream(camera_id)
+        return {"status": "stopped", "camera_id": camera_id}
+    except Exception as e:
+        from fastapi import HTTPException
+        logger.exception("Failed to stop camera")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.get("/api/stream/{camera_id}", tags=["Stream"])
 async def api_stream_camera(camera_id: str, request: Request, fps: int = None):
@@ -89,9 +112,54 @@ app.include_router(ws_detections.router)
 app.include_router(alerts.router)  # Add alerts router
 app.include_router(runner.router)  # Add runner router
 
+# ── Vehicle counter endpoints ────────────────────────────────────────────────
+# In-memory store: { "Car": 5, "Truck": 2, ... }  +  session meta
+_vehicle_counts: dict = {}
+_vehicle_session_start: str = ""
+
+@app.post("/api/vehicle-counts", tags=["Detection"])
+async def update_vehicle_counts(payload: dict):
+    """
+    Update running vehicle counts sent by run_highway_vehicle_counter.py.
+    Payload: { "counts": {"Car": 5, "Truck": 2}, "session_start": "ISO", "source": "highway-cam" }
+    """
+    global _vehicle_counts, _vehicle_session_start
+    _vehicle_counts = payload.get("counts", {})
+    _vehicle_session_start = payload.get("session_start", "")
+    return {"status": "ok", "counts": _vehicle_counts}
+
+@app.get("/api/vehicle-counts", tags=["Detection"])
+async def get_vehicle_counts():
+    """Return current per-type vehicle counts for the dashboard widget."""
+    return {
+        "counts": _vehicle_counts,
+        "total": sum(_vehicle_counts.values()),
+        "session_start": _vehicle_session_start
+    }
+
+@app.delete("/api/vehicle-counts", tags=["Detection"])
+async def reset_vehicle_counts():
+    global _vehicle_counts, _vehicle_session_start
+    _vehicle_counts = {}
+    _vehicle_session_start = ""
+    return {"status": "reset"}
+
+
 @app.on_event("startup")
 def startup_event():
     logger.info("Starting PPE Detection API...")
+    
+    # Pre-import torch and ultralytics in the main thread FIRST.
+    # gpu_utils.py does a lazy import of torch which partially initialises it.
+    # If background threads then try `import torch` they get the half-baked module.
+    # Doing a full import here in the main thread caches the complete module,
+    # so all subsequent imports (in any thread) get the cached finished version.
+    try:
+        import torch  # noqa: F401
+        from ultralytics import YOLO  # noqa: F401
+        logger.info("torch and ultralytics pre-loaded successfully (GPU=%s)", torch.cuda.is_available())
+    except Exception as e:
+        logger.warning("Could not pre-load torch/ultralytics: %s", e)
     
     # Log GPU information
     gpu_info = get_cuda_info()
@@ -101,8 +169,11 @@ def startup_event():
     else:
         logger.warning("No GPU detected, using CPU inference")
     
-    # Start background worker
-    worker.start()
+    # NOTE: The old CameraWorker (worker.start()) is intentionally DISABLED.
+    # All camera processing is now handled by PPEStreamThread (ppe_stream_worker.py)
+    # which is started per-camera via POST /api/camera/connect.
+    # Enabling the old worker would overwrite annotated frames with raw frames.
+    # worker.start()  <-- DISABLED
     logger.info("PPE Detection API started successfully")
 
 @app.get("/alerts", response_class=HTMLResponse)
@@ -117,5 +188,10 @@ async def read_alerts_dashboard():
 @app.on_event("shutdown")
 def shutdown_event():
     logger.info("Shutting down PPE Detection API...")
-    worker.stop()
+    # Stop all PPE stream threads
+    try:
+        from app.services.ppe_stream_worker import stop_all
+        stop_all()
+    except Exception:
+        pass
     logger.info("PPE Detection API stopped")

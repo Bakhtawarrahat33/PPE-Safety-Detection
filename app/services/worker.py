@@ -40,6 +40,18 @@ class CameraWorker:
                 cam_id = cam.get("camera_id")
                 if not cam_id:
                     continue
+                # ── Skip cameras handled by PPEStreamThread ──────────────────
+                # Use the _registered set which persists even if the thread crashes,
+                # preventing the old worker from overwriting annotated frames.
+                try:
+                    from .ppe_stream_worker import _registered
+                    if cam_id in _registered:
+                        logger.debug("Skipping camera %s — handled by PPEStreamThread", cam_id)
+                        continue
+                except Exception:
+                    pass
+                # ─────────────────────────────────────────────────────────────
+
                 try:
                     stream = ensure_stream(cam_id)
                     try:
