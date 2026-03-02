@@ -89,11 +89,16 @@ class VideoStream:
         if isinstance(self.source, int):
             if self.cap is None or not getattr(self.cap, "isOpened", lambda: False)():
                 self.cap = cv2.VideoCapture(int(self.source))
+                # Minimize internal buffer to reduce latency
+                self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         else:
             # Try cv2 first
             if self.cap is None or not getattr(self.cap, "isOpened", lambda: False)():
                 try:
                     self.cap = cv2.VideoCapture(str(self.source), self.backend)
+                    if self.cap and self.cap.isOpened():
+                        # KEY FIX: Set buffer to 1 frame so we never read stale frames
+                        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
                 except Exception:
                     self.cap = None
             # If cv2 cannot open, prepare ffmpeg process lazily
@@ -106,9 +111,35 @@ class VideoStream:
                     self.ffmpeg = None
         return self
 
+    def _drain_to_latest(self) -> Optional[np.ndarray]:
+        """
+        Drain OpenCV's internal buffer and return only the most recent frame.
+        We must grab at least one frame before calling retrieve().
+        If the first grab() fails it means no new frame has arrived yet —
+        return None so the caller waits rather than replaying a stale frame.
+        """
+        if self.cap is None or not self.cap.isOpened():
+            return None
+
+        # CRITICAL: check if at least one frame is available first
+        if not self.cap.grab():
+            return None  # No new frame yet — do NOT call retrieve()
+
+        # Drain any additional buffered frames so we get the LATEST one
+        for _ in range(29):
+            if not self.cap.grab():
+                break  # No more frames queued — stop here
+
+        # Retrieve the last successfully grabbed frame
+        ret, frame = self.cap.retrieve()
+        if ret and frame is not None:
+            return frame
+        return None
+
     def read(self, timeout: float = 5.0) -> Optional[np.ndarray]:
         """
-        Attempt to read a single frame within `timeout`. Prefer cv2; fall back to ffmpeg-JPEG.
+        Attempt to read the LATEST frame within `timeout`. Prefer cv2; fall back to ffmpeg-JPEG.
+        Uses drain_to_latest() to skip buffered stale frames and always return real-time.
         """
         if self.cap is None:
             self.start()
@@ -116,8 +147,9 @@ class VideoStream:
         if self.cap is not None and getattr(self.cap, "isOpened", lambda: False)():
             deadline = time.time() + float(timeout)
             while time.time() < deadline:
-                ret, frame = self.cap.read()
-                if ret and frame is not None:
+                # Drain buffer first, then retrieve latest frame
+                frame = self._drain_to_latest()
+                if frame is not None:
                     self.last_read = time.time()
                     return frame
                 time.sleep(max(0.01, 1.0 / (self.fps * 2)))

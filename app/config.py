@@ -88,6 +88,7 @@ class Settings:
         self.confidence_threshold = m.get("conf_threshold", self.confidence_threshold)
         self.iou_threshold = m.get("iou_threshold", self.iou_threshold)
         self.classes = m.get("classes", self.classes)
+        self.min_box_area = m.get("min_box_area", self.min_box_area)
 
         t = data.get("tracking", {})
         self.tracking_iou_threshold = t.get("iou_threshold", self.tracking_iou_threshold)

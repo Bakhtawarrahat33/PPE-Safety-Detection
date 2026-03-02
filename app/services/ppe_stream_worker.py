@@ -46,17 +46,17 @@ _helmet_ids   = []
 _vest_ids     = []
 
 # Constants — verbatim from run_cameras_with_face_tracking.py
-BASE_CONF          = 0.10
+BASE_CONF          = 0.45           # Raised: filters small/low-conf PPE detections
 CAM_SIZE           = (640, 360)
 INFERENCE_IMGSZ    = 640
-IOU_THRESHOLD      = 0.5
+IOU_THRESHOLD      = 0.45
 USE_FP16           = False
 VIOLATION_THRESHOLD = 10.0           # seconds
 API_ALERT_URL      = "http://localhost:8001/api/ppe-alert"
 EVIDENCE_DIR       = os.path.join(BASE_DIR, "evidence")
 FACE_DB_PATH       = os.path.join(BASE_DIR, "face_database.pkl")
 FACE_SIMILARITY_THRESHOLD = 0.3
-PERSON_MIN_AREA    = 3500
+PERSON_MIN_AREA    = 6000           # Raised: ignores small object/clothing detections
 FALL_ALERT_SECONDS = 5.0
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
 
@@ -339,7 +339,7 @@ class PPEStreamThread(threading.Thread):
             try:
                 res_person = model_person.track(
                     frame,
-                    conf=0.3,
+                    conf=0.55,          # Raised from 0.3 — prevents clothes/objects being detected as persons
                     persist=True,
                     tracker="bytetrack.yaml",
                     classes=[0],
@@ -469,7 +469,9 @@ class PPEStreamThread(threading.Thread):
                 tid2=k[1]
                 if tid2 not in tracked_persons:
                     p2=data.get('person_id')
-                    timeout=3.0 if (p2 and not str(p2).startswith('U') and p2!='???') else 1.0
+                    # KEY FIX: Unknown/unidentified persons get 0.1s coast (near-instant removal)
+                    # Named persons get 1.0s coast to handle brief occlusion
+                    timeout=1.0 if (p2 and not str(p2).startswith('U') and p2!='???') else 0.1
                     if current_time-data['last_seen']<timeout:
                         tracked_persons[tid2]=data['bbox']
                         if data['person_id'] and (cam_idx,tid2) not in tracker_person_map:

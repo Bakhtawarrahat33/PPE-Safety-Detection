@@ -9,10 +9,11 @@ model:
     vest: "yolov8_vest_medium.pt"  # UPDATED: New medium model
     face: "yolov8m-face-lindevs.pt"
 
-  input_size: 320
+  input_size: 640
   device: "auto"
-  conf_threshold: 0.25
-  iou_threshold: 0.45
+  conf_threshold: 0.55   # Raised from 0.25 — filters out false positives (clothes, bags etc.)
+  iou_threshold: 0.40     # Lower NMS threshold removes overlapping duplicate boxes
+  min_box_area: 6000      # Min pixel area (~77x77px) — ignores tiny object detections
   
   # Class IDs
   classes:
@@ -26,8 +27,8 @@ model:
     vest: 16        # vest (check if this ID matches new medium model)
 
 tracking:
-  iou_threshold: 0.5  # Increased from 0.3 - higher = more strict matching, prevents ID switching
-  max_lost_seconds: 0.1  # Nearly immediate removal when detection lost (reduced from 1.0)
+  iou_threshold: 0.5
+  max_lost_seconds: 0.1   # Instant removal when person leaves frame
 
 camera:
   reconnect:
