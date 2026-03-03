@@ -1,4 +1,4 @@
-# PPE Detection & Intelligent Traffic System - SafeSite AI
+# PPE Detection & Intelligent System - SafeSite AI
 
 A real-time intelligent vision system capable of parallel multi-camera processing, Personal Protective Equipment (PPE) detection, face recognition for authorized personnel, and highway vehicle tracking/counting.
 
